@@ -46,10 +46,67 @@ display_backend_label() {
     esac
 }
 
+known_targets() {
+    printf '%s\n' Arch Debian-13 Fedora-43 Fedora-44 Fedora-45 Ubuntu-24 Ubuntu-25 Ubuntu-26
+}
+
 target_is_known() {
     case "${1:-}" in
-        Debian-13|Ubuntu-24|Ubuntu-25|Ubuntu-26|Fedora-43|Fedora-44|Arch) return 0 ;;
+        Debian-13|Ubuntu-24|Ubuntu-25|Ubuntu-26|Fedora-43|Fedora-44|Fedora-45|Arch) return 0 ;;
         *) return 1 ;;
+    esac
+}
+
+resolve_target_dockerfile() {
+    local input="${1:-}"
+    local base_dir="${2:-.}"
+    local stem dir candidate
+
+    RESOLVED_TARGET=""
+    RESOLVED_DOCKERFILE=""
+    RESOLVED_FEDORA_VERSION=""
+
+    [ -n "$input" ] || return 1
+
+    dir="$(dirname -- "$input")"
+    stem="$(basename -- "${input%.Dockerfile}")"
+
+    case "$stem" in
+        Fedora)
+            RESOLVED_FEDORA_VERSION="${FEDORA_VERSION:-43}"
+            RESOLVED_TARGET="Fedora-${RESOLVED_FEDORA_VERSION}"
+            if [ -f "$input" ]; then
+                RESOLVED_DOCKERFILE="$input"
+            else
+                RESOLVED_DOCKERFILE="$base_dir/Fedora.Dockerfile"
+            fi
+            ;;
+        Fedora-*)
+            RESOLVED_FEDORA_VERSION="${stem#Fedora-}"
+            RESOLVED_TARGET="$stem"
+            if [ "$dir" != "." ] && [ -f "$dir/Fedora.Dockerfile" ]; then
+                RESOLVED_DOCKERFILE="$dir/Fedora.Dockerfile"
+            elif [ -f "$base_dir/Fedora.Dockerfile" ]; then
+                RESOLVED_DOCKERFILE="$base_dir/Fedora.Dockerfile"
+            else
+                RESOLVED_DOCKERFILE="Fedora.Dockerfile"
+            fi
+            ;;
+        *)
+            RESOLVED_TARGET="$stem"
+            if [ -f "$input" ]; then
+                RESOLVED_DOCKERFILE="$input"
+            else
+                candidate="${input%.Dockerfile}.Dockerfile"
+                if [ -f "$candidate" ]; then
+                    RESOLVED_DOCKERFILE="$candidate"
+                elif [ -f "$base_dir/$stem.Dockerfile" ]; then
+                    RESOLVED_DOCKERFILE="$base_dir/$stem.Dockerfile"
+                else
+                    RESOLVED_DOCKERFILE="$input"
+                fi
+            fi
+            ;;
     esac
 }
 
@@ -62,21 +119,21 @@ desktop_target_supported() {
         none|kde) return 0 ;;
         kde-mobile)
             case "$target" in
-                Debian-13|Ubuntu-26|Fedora-43|Fedora-44|Arch) return 0 ;;
+                Debian-13|Ubuntu-26|Fedora-43|Fedora-44|Fedora-45|Arch) return 0 ;;
                 *) return 1 ;;
             esac
             ;;
         gnome)
-            case "$target" in Debian-13|Ubuntu-26|Fedora-43|Fedora-44|Arch) return 0 ;; *) return 1 ;; esac
+            case "$target" in Debian-13|Ubuntu-26|Fedora-43|Fedora-44|Fedora-45|Arch) return 0 ;; *) return 1 ;; esac
             ;;
         anland-next)
             case "$target" in
-                Debian-13|Ubuntu-26|Fedora-43|Fedora-44|Arch) return 0 ;;
+                Debian-13|Ubuntu-26|Fedora-43|Fedora-44|Fedora-45|Arch) return 0 ;;
                 *) return 1 ;;
             esac
             ;;
         niri|hyprland|mango|denial)
-            case "$target" in Debian-13|Ubuntu-26|Fedora-43|Fedora-44|Arch) return 0 ;; *) return 1 ;; esac
+            case "$target" in Debian-13|Ubuntu-26|Fedora-43|Fedora-44|Fedora-45|Arch) return 0 ;; *) return 1 ;; esac
             ;;
         *) return 1 ;;
     esac
@@ -98,21 +155,21 @@ desktop_backend_supported() {
             ;;
         kde:anland-wayland|kde-mobile:anland-wayland)
             case "$target" in
-                Debian-13|Ubuntu-26|Fedora-43|Fedora-44|Arch) return 0 ;;
+                Debian-13|Ubuntu-26|Fedora-43|Fedora-44|Fedora-45|Arch) return 0 ;;
                 *) return 1 ;;
             esac
             ;;
         gnome:anland-wayland)
-            case "$target" in Debian-13|Ubuntu-26|Fedora-43|Fedora-44|Arch) return 0 ;; *) return 1 ;; esac
+            case "$target" in Debian-13|Ubuntu-26|Fedora-43|Fedora-44|Fedora-45|Arch) return 0 ;; *) return 1 ;; esac
             ;;
         anland-next:anland-wayland)
             case "$target" in
-                Debian-13|Ubuntu-26|Fedora-43|Fedora-44|Arch) return 0 ;;
+                Debian-13|Ubuntu-26|Fedora-43|Fedora-44|Fedora-45|Arch) return 0 ;;
                 *) return 1 ;;
             esac
             ;;
         niri:anland-wayland|hyprland:anland-wayland|mango:anland-wayland|denial:anland-wayland)
-            case "$target" in Debian-13|Ubuntu-26|Fedora-43|Fedora-44|Arch) return 0 ;; *) return 1 ;; esac
+            case "$target" in Debian-13|Ubuntu-26|Fedora-43|Fedora-44|Fedora-45|Arch) return 0 ;; *) return 1 ;; esac
             ;;
         *) return 1 ;;
     esac
@@ -120,11 +177,8 @@ desktop_backend_supported() {
 
 desktop_wayland_targets_json() {
     case "${1:-}" in
-        kde|kde-mobile|anland-next)
-            printf '%s\n' '["Debian-13","Ubuntu-26","Fedora-43","Fedora-44","Arch"]'
-            ;;
-        gnome|niri|hyprland|mango|denial)
-            printf '%s\n' '["Debian-13","Ubuntu-26","Fedora-43","Fedora-44","Arch"]'
+        kde|kde-mobile|gnome|anland-next|niri|hyprland|mango|denial)
+            printf '%s\n' '["Debian-13","Ubuntu-26","Fedora-44","Fedora-45","Arch"]'
             ;;
         *) return 1 ;;
     esac
@@ -136,6 +190,7 @@ anland_archive_target() {
         Ubuntu-26) printf '%s\n' ubuntu2604 ;;
         Fedora-43) printf '%s\n' Fedora43 ;;
         Fedora-44) printf '%s\n' Fedora44 ;;
+        Fedora-45) printf '%s\n' Fedora45 ;;
         Arch) printf '%s\n' Arch ;;
         *) return 1 ;;
     esac

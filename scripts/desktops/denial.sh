@@ -24,7 +24,6 @@ configure_environment() {
         GALLIUM_DRIVER=kgsl
         FD_FORCE_KGSL=1
         MESA_VK_DEVICE_SELECT_FORCE_DEFAULT_DEVICE=1
-        FD_DEV_FEATURES=enable_tp_ubwc_flag_hint=1
     )
 
     [[ "$backend" == anland-wayland ]] || {
@@ -126,7 +125,7 @@ install_profile() {
             install_minimal_deb
             install_dart_deb
             ;;
-        fedora:43*|fedora:44*)
+        fedora:43*|fedora:44*|fedora:45*)
             install_minimal_fedora
             install_dart_fedora
             ;;

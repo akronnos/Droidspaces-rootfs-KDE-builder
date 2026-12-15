@@ -12,8 +12,8 @@
 
 ## 项目内容
 
-- 七种发行版构建目标，支持 X11 与 Anland Wayland（依桌面和发行版而定）。
-- 可选中文环境、Fcitx5、Snapdragon GPU 支持、音频转发、开发工具和 Docker。
+- 八种发行版构建目标，支持 X11 与 Anland Wayland（依桌面和发行版而定）。
+- 可选中文环境、Fcitx5、Google Chrome、Snapdragon GPU 支持、音频转发、开发工具和 Docker。
 - RootFS 自动发布到 GitHub Releases；容器内提供桌面会话、USB 管理和 `dstui` 维护菜单。
 - TUI 与维护安装器在构建时从 `Gold-bug-tui` Release 获取并校验。
 
@@ -28,7 +28,7 @@
 
 ## 支持范围
 
-构建目标：`Debian-13`、`Ubuntu-24`、`Ubuntu-25`、`Ubuntu-26`、`Fedora-43`、`Fedora-44`、`Arch`。GNOME、Niri、Hyprland、Mango 和 Denial 支持 Debian 13、Ubuntu 26、Fedora 43/44 与 Arch Linux ARM。桌面及显示后端的完整兼容矩阵见[构建选项](docs/zh/构建选项.md)。
+构建目标：`Debian-13`、`Ubuntu-24`、`Ubuntu-25`、`Ubuntu-26`、`Fedora-43`、`Fedora-44`、`Fedora-45`、`Arch`。GNOME、Niri、Hyprland、Mango 和 Denial 支持 Debian 13、Ubuntu 26、Fedora 43/44/45 与 Arch Linux ARM。桌面及显示后端的完整兼容矩阵见[构建选项](docs/zh/构建选项.md)。
 
 ## 致谢
 

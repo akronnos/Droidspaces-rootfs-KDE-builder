@@ -49,7 +49,7 @@ chmod +x build_rootfs-native.sh
   -i Debian-13.Dockerfile -v local -K KDE -L true \
   -B x11 -P socket -g true -a false -b true -c true \
   -d false -e true -f false -h false -n false \
-  -S false -t false -u Gold
+  -S false -C true -u Gold
 ```
 
 QEMU ARM64 example:
@@ -60,17 +60,17 @@ chmod +x build_rootfs-qemu-aarch64.sh
   -i Ubuntu-26.Dockerfile -v local -K KDE -L true \
   -B anland-wayland -P none -g true -a false -b true -c true \
   -d false -e true -f false -h true -n true \
-  -S false -t false -u Gold
+  -S false -C true -u Gold
 ```
 
-The output name resembles `Ubuntu-26-kde-Wayland-Droidspaces-rootfs-aarch64-local.tar.xz`. The scripts use short command-line options; see the beginning of `build_rootfs-native.sh` or `build_rootfs-qemu-aarch64.sh` for the option mapping.
+The output name resembles `Ubuntu-26-kde-Wayland-Droidspaces-rootfs-aarch64-local.tar.xz`. The scripts use short command-line options; see the beginning of `build_rootfs-native.sh` or `build_rootfs-qemu-aarch64.sh` for the option mapping. `-C true/false` controls whether Google Chrome is installed (default `true`); pass `-C false` when you do not need Chrome, see [build options](build-options.md#skipping-google-chrome).
 
 ## Limitations
 
-- Anland Wayland is supported on Debian 13, Ubuntu 26, Fedora 43/44, and Arch; Arch KDE is Wayland-only, while Ubuntu 24/25 use X11.
-- GNOME is available on Debian 13, Ubuntu 26, Fedora 43/44, and Arch Linux ARM with Anland Wayland.
+- Anland Wayland is supported on Debian 13, Ubuntu 26, Fedora 43/44/45, and Arch; KDE on Fedora 45 and Arch uses Wayland, while Ubuntu 24/25 use X11.
+- GNOME is available on Debian 13, Ubuntu 26, Fedora 43/44/45, and Arch Linux ARM with Anland Wayland.
 - KDE Mobile and Anland Next are available only on supported Wayland targets.
-- Niri, Hyprland, Mango, and Denial are available on Debian 13, Ubuntu 26, Fedora 43/44, and Arch Linux ARM with Anland Wayland.
+- Niri, Hyprland, Mango, and Denial are available on Debian 13, Ubuntu 26, Fedora 43/44/45, and Arch Linux ARM with Anland Wayland.
 - Fedora may need hardware access on some devices. Debian/Ubuntu may lag when `noseccomp` is disabled or the host kernel lacks `USER_NS`.
 - This project's QEMU/binfmt cross-architecture path is not currently recommended for Arch.
 

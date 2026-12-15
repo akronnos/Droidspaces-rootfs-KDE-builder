@@ -36,13 +36,13 @@ on:
       enable_mesa:
         required: true
         type: boolean
-      enable_8gen2_wayland:
-        required: true
-        type: boolean
       nosnap:
         required: true
         type: boolean
       enable_systemd257:
+        required: true
+        type: boolean
+      enable_chrome:
         required: true
         type: boolean
       enable_srf:
@@ -79,6 +79,10 @@ on:
         required: false
         type: boolean
         default: true
+    outputs:
+      matrix:
+        description: 实际用于构建的发行版和桌面矩阵
+        value: ${{ jobs.setup.outputs.matrix }}
 
 jobs:
   # --------------------------------------------------------
@@ -253,8 +257,8 @@ jobs:
               esac
             fi
 
-            case "$DESKTOP" in
-              kde-mobile|gnome|anland-next|niri|hyprland|mango|denial)
+            case "$TARGET:$DESKTOP" in
+              Fedora-45:kde|Arch:kde|*:kde-mobile|*:gnome|*:anland-next|*:niri|*:hyprland|*:mango|*:denial)
                 DISPLAY_BACKEND="anland-wayland"
                 ;;
             esac
@@ -286,7 +290,7 @@ jobs:
                     if desktop_backend_supported "$candidate" "$DESKTOP" "$DISPLAY_BACKEND"; then
                       emit "$candidate" "$DESKTOP" "$DISPLAY_BACKEND" "$DESKTOP_AUTOSTART" "$PULSE_AUDIO"
                     fi
-                  done < <(for dockerfile in *.Dockerfile; do basename "${dockerfile%.Dockerfile}"; done | sort)
+                  done < <(known_targets)
                   ;;
                 all-wayland)
                   [ "$DESKTOP" != "none" ] || fail \
@@ -400,7 +404,7 @@ jobs:
         run: |
           chmod +x build_rootfs-native.sh
           ./build_rootfs-native.sh \
-            -i "${{ matrix.template }}.Dockerfile" \
+            -i "${{ matrix.template }}" \
             -v "${{ needs.setup.outputs.build_id }}${{ inputs.asset_variant != '' && format('-{0}', inputs.asset_variant) || '' }}" \
             -K "${{ matrix.desktop }}" \
             -L "${{ matrix.autostart }}" \
@@ -416,7 +420,7 @@ jobs:
             -h "${{ inputs.enable_srf }}" \
             -n "${{ inputs.nosnap }}" \
             -S "${{ inputs.enable_systemd257 }}" \
-            -t "${{ inputs.enable_8gen2_wayland }}" \
+            -C "${{ inputs.enable_chrome }}" \
             -u "$CUSTOM_USERNAME"
 
       - name: ${{ inputs.ui_language == 'zh' && '上传构建产物' || 'Upload build artifacts' }}
@@ -467,9 +471,9 @@ jobs:
           PULSE_AUDIO: ${{ needs.setup.outputs.pulseaudio_effective }}
           ENABLE_NOSNAP: ${{ inputs.nosnap }}
           ENABLE_SYSTEMD257: ${{ inputs.enable_systemd257 }}
+          ENABLE_CHROME: ${{ inputs.enable_chrome }}
           ENABLE_ZH_TZ: ${{ inputs.enable_zh_tz }}
           ENABLE_MESA: ${{ inputs.enable_mesa }}
-          ENABLE_8GEN2_WAYLAND: ${{ inputs.enable_8gen2_wayland }}
           ENABLE_FCITX5: ${{ inputs.enable_srf }}
           ENABLE_BINFMT: ${{ inputs.enable_binfmt }}
           ENABLE_HARDWARE: ${{ inputs.enable_yj }}
@@ -495,9 +499,9 @@ jobs:
           - Anland 音频说明：Wayland 模式使用 Anland 应用内置音频，无需 PulseAudio
           - 移除 Ubuntu Snap：$ENABLE_NOSNAP
           - systemd 257 旧内核兼容：$ENABLE_SYSTEMD257
+          - 安装 Google Chrome：$ENABLE_CHROME
           - 使用中文并设置上海时区：$ENABLE_ZH_TZ
           - 高通骁龙 GPU 支持：$ENABLE_MESA
-          - 修复骁龙 8 Gen 2 Wayland 显示异常：$ENABLE_8GEN2_WAYLAND
           - Fcitx 5 输入法支持：$ENABLE_FCITX5
           - 跨架构支持：$ENABLE_BINFMT
           - 容器硬件和网络识别：$ENABLE_HARDWARE
@@ -522,9 +526,9 @@ jobs:
           - Anland audio note: Wayland mode uses the built-in Anland app audio, so PulseAudio is not needed
           - nosnap: $ENABLE_NOSNAP
           - systemd 257 old-kernel compatibility: $ENABLE_SYSTEMD257
+          - Google Chrome: $ENABLE_CHROME
           - Use Chinese as Primary Language: $ENABLE_ZH_TZ
           - Qualcomm Snapdragon GPU Support: $ENABLE_MESA
-          - Fix Snapdragon 8 Gen 2 Wayland display corruption: $ENABLE_8GEN2_WAYLAND
           - Input Method Fcitx 5 Support: $ENABLE_FCITX5
           - Cross-architecture Support: $ENABLE_BINFMT
           - Container Hardware and Network Recognition Support: $ENABLE_HARDWARE

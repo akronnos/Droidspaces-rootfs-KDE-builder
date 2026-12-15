@@ -270,19 +270,18 @@ if [[ -n "${CNB_LOCAL_ASSETS_DIR:-}" ]]; then
     release_name=''
     release_body=''
     release_prerelease=false
-    mapfile -t expected_assets < <(
-        find "$local_assets_dir" -maxdepth 1 -type f \
-            \( -name '*-zh.tar.xz' -o -name 'rootfs_zh.json' -o -name 'rootfs.json' \) \
-            -printf '%f\n' | sort
-    )
-    archive_count=0
-    for asset_name in "${expected_assets[@]}"; do
-        [[ "$asset_name" == *-zh.tar.xz ]] && archive_count=$((archive_count + 1))
-    done
-    if [[ "$archive_count" -ne 40 || ! -f "$local_assets_dir/rootfs_zh.json" || ! -f "$local_assets_dir/rootfs.json" ]]; then
-        echo "本地 CNB 资产不完整：需要 40 个中文压缩包及 rootfs_zh.json、rootfs.json。" >&2
+    if [[ ! -f "$local_assets_dir/rootfs_zh.json" || ! -f "$local_assets_dir/rootfs.json" ]]; then
+        echo "本地 CNB 资产缺少 rootfs_zh.json 或 rootfs.json。" >&2
         exit 1
     fi
+    archive_names="$(jq -er '
+        if type == "array" and length > 0 and all(.[]; .file | test("^[A-Za-z0-9-]+-zh$"))
+        then .[].file + ".tar.xz"
+        else error("本地 CNB 索引为空或包含无效文件名")
+        end
+    ' "$local_assets_dir/rootfs_zh.json")"
+    mapfile -t expected_assets <<< "$archive_names"
+    expected_assets+=(rootfs_zh.json rootfs.json)
 else
     echo "正在读取 GitHub Release：$RELEASE_TAG"
     github_release_json="$work_dir/github-release.json"
@@ -292,6 +291,7 @@ else
 
     release_name="$(jq -er '.name // .tag_name' "$github_release_json")"
     release_body="$(jq -r '.body // ""' "$github_release_json")"
+    published_build_id="$(sed -n 's/^- Build ID \/ 构建标识: //p' <<< "$release_body")"
     release_prerelease="$(jq -r '
         if (.prerelease | type) == "boolean" then .prerelease
         else error("prerelease is not a boolean")
@@ -314,7 +314,7 @@ fi
 
 if [[ "${CNB_ROOTFS_LANGUAGE:-}" == zh ]]; then
     release_name='Droidspaces 全桌面 Wayland RootFS（简体中文）'
-    release_body=$'## 简体中文 RootFS\n\n面向 Droidspaces 的 ARM64 滚动 RootFS，提供 Debian 13、Ubuntu 26.04、Fedora 43、Fedora 44 和 Arch Linux 的 Anland Wayland 桌面镜像。\n\n- 覆盖 8 种桌面环境：KDE Plasma、KDE Plasma Mobile、GNOME、Anland Next、Niri、Hyprland、Mango 和 Denial。\n- 共 40 个简体中文 `.tar.xz` 镜像，均面向 ARM64。\n- `rootfs.json` 包含全部中文 RootFS 地址；`rootfs_zh.json` 是订阅清单，包含版本、文件大小、SHA-256 校验值及 CNB 下载地址。\n- 镜像包含 Droidspaces 桌面自动启动配置和高通 Adreno/Mesa 支持。\n\n在 Droidspaces RootFS 管理中添加 `rootfs_zh.json` 即可订阅。本 CNB Release 仅发布简体中文 RootFS，并随每周滚动构建更新。'
+    release_body=$'## 简体中文 RootFS\n\n面向 Droidspaces 的 ARM64 滚动 RootFS，提供多种发行版的 Anland Wayland 桌面镜像。\n\n- 覆盖 8 种桌面环境：KDE Plasma、KDE Plasma Mobile、GNOME、Anland Next、Niri、Hyprland、Mango 和 Denial。\n- `rootfs.json` 包含全部中文 RootFS 地址；`rootfs_zh.json` 是订阅清单，包含版本、文件大小、SHA-256 校验值及 CNB 下载地址。\n- 镜像包含 Droidspaces 桌面自动启动配置和高通 Adreno/Mesa 支持。\n\n在 Droidspaces RootFS 管理中添加 `rootfs_zh.json` 即可订阅。本 CNB Release 仅发布简体中文 RootFS，并随每周滚动构建更新。'
 fi
 
 # 优先复用调用方已经下载好的本地资产，避免再次下载数十 GiB 附件而耗尽运行器磁盘。
@@ -355,21 +355,56 @@ if [[ "${CNB_ROOTFS_LANGUAGE:-}" == zh ]]; then
         echo "中文 RootFS Release 缺少 rootfs_zh.json。" >&2
         exit 1
     }
-    jq --arg base "https://cnb.cool/$CNB_RELEASE_REPOSITORY/-/releases/download/$RELEASE_TAG" \
-        'map(.download_url = ($base + "/" + (.file + ".tar.xz")))' \
+    release_base="https://cnb.cool/$CNB_RELEASE_REPOSITORY/-/releases/download/$RELEASE_TAG"
+    release_build_id="${BUILD_ID:-}"
+    if [[ -z "$local_assets_dir" ]]; then
+        # Older rolling releases can include the filename suffix in the version field.
+        # Use the published filenames and verify the downloaded assets against their checksums.
+        rows="$(jq -ce '
+            map(
+                if .language == "zh" and .architecture == "aarch64"
+                then (.file | capture("^(?<template>[A-Za-z]+(-[0-9]+)?)-(?<desktop>[a-z-]+)-Wayland-Droidspaces-rootfs-aarch64-(?<build_id>v[0-9]{8}-[0-9]{6})-zh$") // error("无效的中文 RootFS 文件名"))
+                else error("中文 RootFS 索引包含意外的语言或架构")
+                end
+                | .display_backend = "anland-wayland"
+            )
+        ' "$manifest")"
+        release_build_id="$(jq -er '
+            map(.build_id) | unique
+            | if length == 1 then .[0] else error("中文 RootFS 索引缺少唯一的构建 ID") end
+        ' <<< "$rows")"
+        if [[ -n "$published_build_id" && "$published_build_id" != "$release_build_id" ]]; then
+            echo "中文 RootFS 索引的构建 ID 与 GitHub Release 不一致。" >&2
+            exit 1
+        fi
+        matrix="$(jq -c '{zh: .}' <<< "$rows")"
+        bash "$(dirname -- "${BASH_SOURCE[0]}")/generate-rootfs-manifests.sh" \
+            --assets "$asset_dir" --matrix "$matrix" --build-id "$release_build_id" \
+            --release-url "$release_base" --output "$work_dir/verified-rootfs.json"
+        if ! jq -es '
+            def assets: map({file, size_bytes, sha256}) | sort_by(.file);
+            (.[0] | assets) == (.[1] | assets)
+        ' "$manifest" "$work_dir/verified-rootfs.json" >/dev/null; then
+            echo "下载的中文 RootFS 与 GitHub 索引的大小或 SHA-256 不一致。" >&2
+            exit 1
+        fi
+    fi
+    release_build_id="${release_build_id:-$(jq -er '.[0].version' "$manifest")}"
+    jq --arg base "$release_base" --arg version "$release_build_id" \
+        'map(.version = $version | .download_url = ($base + "/" + (.file + ".tar.xz")))' \
         "$manifest" > "$manifest.tmp"
     mv "$manifest.tmp" "$manifest"
     jq . "$manifest" > "$asset_dir/rootfs.json.tmp"
     mv "$asset_dir/rootfs.json.tmp" "$asset_dir/rootfs.json"
-    release_build_id="${BUILD_ID:-$(jq -er '.[0].version' "$manifest")}"
     release_build_time="${BUILD_TIME:-$(jq -er '.[0].build_date' "$manifest")}"
     release_body+=$'\n\n### 构建信息\n\n'
     release_body+="- 构建标识：$release_build_id"$'\n'
     release_body+="- 构建时间（UTC）：$release_build_time"$'\n'
     release_body+='- 滚动标签：'"$RELEASE_TAG"$'\n'
-    release_body+='- 架构：ARM64；镜像数量：40 个简体中文 RootFS。'
+    archive_count="$(jq -er 'length' "$manifest")"
+    release_body+="- 架构为 ARM64，共 $archive_count 个简体中文 RootFS。"
     release_body+=$'\n\n### 全部 RootFS 地址索引\n\n'
-    release_body+="[rootfs.json](https://cnb.cool/$CNB_RELEASE_REPOSITORY/-/releases/download/$RELEASE_TAG/rootfs.json) — 全部 40 个简体中文 RootFS 的下载地址。"
+    release_body+="[rootfs.json](https://cnb.cool/$CNB_RELEASE_REPOSITORY/-/releases/download/$RELEASE_TAG/rootfs.json) — 全部 $archive_count 个简体中文 RootFS 的下载地址。"
     release_body+=$'\n\n'
     release_body+="[rootfs_zh.json](https://cnb.cool/$CNB_RELEASE_REPOSITORY/-/releases/download/$RELEASE_TAG/rootfs_zh.json) — Droidspaces 中文订阅清单。"
 fi

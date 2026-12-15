@@ -15,6 +15,7 @@ on:
           - Ubuntu-26
           - Fedora-43
           - Fedora-44
+          - Fedora-45
           - Arch
           - all
           - all-wayland
@@ -49,7 +50,7 @@ on:
         type: boolean
         default: true
       display_backend:
-        description: 显示后端（KDE mobile/GNOME/Anland Next/Niri/Hyprland/Mango/Denial 固定使用 Anland Wayland）
+        description: 显示后端（Fedora 45 与 Arch 的 KDE、KDE mobile/GNOME/Anland Next/Niri/Hyprland/Mango/Denial 固定使用 Anland Wayland）
         required: true
         type: choice
         default: anland-wayland
@@ -75,11 +76,6 @@ on:
         required: true
         type: boolean
         default: true
-      enable_8gen2_wayland:
-        description: 修复骁龙 8 Gen 2 Wayland 花屏
-        required: true
-        type: boolean
-        default: false
       nosnap:
         description: 移除 Ubuntu Snap
         required: true
@@ -90,6 +86,11 @@ on:
         required: true
         type: boolean
         default: false
+      enable_chrome:
+        description: 安装 Google Chrome
+        required: true
+        type: boolean
+        default: true
       enable_srf:
         description: 开启 fcitx5 输入法
         required: true
@@ -144,9 +145,9 @@ jobs:
       PulseAudio: ${{ inputs.PulseAudio }}
       enable_zh_tz: ${{ inputs.enable_zh_tz }}
       enable_mesa: ${{ inputs.enable_mesa }}
-      enable_8gen2_wayland: ${{ inputs.enable_8gen2_wayland }}
       nosnap: ${{ inputs.nosnap }}
       enable_systemd257: ${{ inputs.enable_systemd257 }}
+      enable_chrome: ${{ inputs.enable_chrome }}
       enable_srf: ${{ inputs.enable_srf }}
       enable_binfmt: ${{ inputs.enable_binfmt }}
       enable_yj: ${{ inputs.enable_yj }}
